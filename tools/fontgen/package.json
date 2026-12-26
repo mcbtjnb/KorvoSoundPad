@@ -1,0 +1,16 @@
+{
+  "name": "korvo-fontgen",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Korvo SoundPad LVGL 字库生成器（lv_font_conv JS API）",
+  "type": "module",
+  "scripts": {
+    "font": "node build_font.mjs --cjk gbk --fillFont C:/Windows/Fonts/NotoSansSC-VF.ttf",
+    "font:gb2312": "node build_font.mjs --cjk gb2312 --fillFont C:/Windows/Fonts/NotoSansSC-VF.ttf",
+    "font:preview": "node build_font.mjs --cjk gb2312 --fillFont C:/Windows/Fonts/NotoSansSC-VF.ttf --preview ../../artifacts/font-preview.png --scale 3",
+    "screen:preview": "node render_screen.mjs --out ../../artifacts/screen-preview.png"
+  },
+  "dependencies": {
+    "lv_font_conv": "^1.5.3"
+  }
+}

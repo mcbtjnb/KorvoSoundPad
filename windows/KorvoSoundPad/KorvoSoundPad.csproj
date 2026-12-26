@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>KorvoSoundPad</AssemblyName>
+    <RootNamespace>KorvoSoundPad</RootNamespace>
+    <Version>1.1.0</Version>
+    <Authors>KorvoSoundPad</Authors>
+    <Description>ESP32-S31-Korvo-1 desktop sound pad</Description>
+    <ApplicationIcon>Assets\Images\KorvoSoundPad.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 界面图片都嵌进程序集，单文件发布时也要在。 -->
+    <Resource Include="Assets\Images\KorvoSoundPad.ico" />
+    <Resource Include="Assets\Images\mountains.jpg" />
+    <Resource Include="Assets\Images\cr11-gallery-03.jpg" />
+    <Resource Include="Assets\Images\kimi.png" />
+    <Resource Include="Assets\Images\claude.png" />
+    <Resource Include="Assets\Images\deepseek.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="NAudio.Vorbis" Version="1.5.0" />
+    <PackageReference Include="System.IO.Ports" Version="8.0.0" />
+  </ItemGroup>
+</Project>

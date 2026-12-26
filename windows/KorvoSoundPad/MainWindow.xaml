@@ -1,0 +1,881 @@
+<Window x:Class="KorvoSoundPad.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:sys="clr-namespace:System;assembly=mscorlib"
+        xmlns:controls="clr-namespace:KorvoSoundPad.Controls"
+        Title="Korvo SoundPad" Width="1240" Height="860" MinWidth="1050" MinHeight="720"
+        WindowStartupLocation="CenterScreen"
+        Icon="pack://application:,,,/KorvoSoundPad;component/Assets/Images/KorvoSoundPad.ico"
+        Background="{DynamicResource GroundBrush}"
+        Foreground="{DynamicResource InkBrush}"
+        TextOptions.TextFormattingMode="Ideal">
+    <Window.Resources>
+        <!-- 声音键盘上的按键：显示用户设的颜色；播放中用一圈墨线标出来。 -->
+        <Style x:Key="PadKey" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+            <Setter Property="Height" Value="104" />
+            <Setter Property="Margin" Value="4" />
+            <Setter Property="Padding" Value="8" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource InkBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 编辑页里选按键：排列和声音键盘一致，选中的那一个用墨线描边。 -->
+        <Style x:Key="PickerKey" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+            <Setter Property="Height" Value="58" />
+            <Setter Property="Margin" Value="3" />
+            <Setter Property="Padding" Value="6" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource InkBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- 错误提示：任何页面都能看到，避免只留在日志里。 -->
+        <Border DockPanel.Dock="Top" Style="{StaticResource ErrorNotice}"
+                Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Text="错误" FontWeight="SemiBold"
+                               Foreground="{DynamicResource DangerTextBrush}" />
+                    <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="查看日志" Command="{Binding ShowErrorLogCommand}"
+                            Style="{StaticResource RowButton}" />
+                    <Button Content="关闭" Command="{Binding DismissErrorCommand}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 顶栏：程序名、运行状态、主操作。 -->
+        <Border DockPanel.Dock="Top" Padding="24,12">
+            <Grid>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Korvo SoundPad" FontSize="16" FontWeight="SemiBold" />
+                    <StackPanel Orientation="Horizontal" Margin="20,0,0,0">
+                        <Grid Width="8" Height="8" Margin="0,0,8,0">
+                            <Ellipse Fill="{DynamicResource AccentBrush}"
+                                     Visibility="{Binding IsAudioRunning, Converter={StaticResource BoolToVisibility}}" />
+                            <Ellipse Fill="{DynamicResource FaintBrush}"
+                                     Visibility="{Binding IsAudioRunning, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}" />
+                        </Grid>
+                        <TextBlock Text="{Binding AudioStatus}" Foreground="{DynamicResource MutedBrush}" FontSize="13" />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,20,0"
+                                Visibility="{Binding BoardEnabled, Converter={StaticResource BoolToVisibility}}">
+                        <Grid Width="8" Height="8" Margin="0,0,8,0">
+                            <Ellipse Fill="{DynamicResource AccentBrush}"
+                                     Visibility="{Binding SerialConnected, Converter={StaticResource BoolToVisibility}}" />
+                            <Ellipse Fill="{DynamicResource FaintBrush}"
+                                     Visibility="{Binding SerialConnected, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}" />
+                        </Grid>
+                        <TextBlock Text="{Binding ConnectionStatus}" Foreground="{DynamicResource MutedBrush}" FontSize="13" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 山景：黑白灰的画面，只做点缀，不放文字。 -->
+        <Border DockPanel.Dock="Top" Style="{StaticResource Banner}" Height="72" Margin="24,0,24,0">
+            <Grid>
+                <Image Source="pack://application:,,,/KorvoSoundPad;component/Assets/Images/mountains.jpg"
+                       Stretch="UniformToFill" />
+                <Border Background="{DynamicResource BannerShadeBrush}" />
+            </Grid>
+        </Border>
+
+        <TabControl SelectedIndex="{Binding SelectedTabIndex}" Margin="0,10,0,0">
+            <!-- ================= 音频分享控制台 ================= -->
+            <TabItem Header="音频分享控制台">
+                <Grid Margin="24,20">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="340" />
+                    </Grid.ColumnDefinitions>
+
+                    <ScrollViewer Margin="0,0,12,0">
+                        <StackPanel>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,14">
+                                        <TextBlock Text="分享应用音频" Style="{StaticResource SectionTitle}" Margin="0" />
+                                        <Button Content="刷新列表" Command="{Binding RefreshShareApplicationsCommand}"
+                                                IsEnabled="{Binding CanEditShareSelection}"
+                                                HorizontalAlignment="Right" />
+                                    </Grid>
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10"
+                                               Text="在 Windows 里打开并播放声音的软件会出现在下面。勾选一个或多个应用，再开始分享；分享会包含所选应用及其子进程的声音，并混入虚拟麦克风。" />
+                                    <TextBlock Text="{Binding ShareStatus}" Style="{StaticResource FieldLabel}" />
+                                    <ItemsControl ItemsSource="{Binding ShareApplications}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0"
+                                                        Padding="0,7">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <CheckBox IsChecked="{Binding IsSelected}"
+                                                                  IsEnabled="{Binding DataContext.CanEditShareSelection, RelativeSource={RelativeSource AncestorType=Window}}">
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Hint}"
+                                                                           FontSize="11" />
+                                                            </StackPanel>
+                                                        </CheckBox>
+                                                        <TextBlock Grid.Column="1" Text="{Binding StatusText}" Margin="12,0,0,0"
+                                                                   Foreground="{DynamicResource FaintBrush}" FontSize="12"
+                                                                   VerticalAlignment="Center" />
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0"
+                                               Text="没有检测到有音频会话的应用。先让软件播放声音，再点“刷新列表”。"
+                                               Visibility="{Binding HasNoShareApplications, Converter={StaticResource BoolToVisibility}}" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                        <Button Content="开始分享" Command="{Binding StartSharingCommand}"
+                                                Style="{StaticResource PrimaryRowButton}"
+                                                IsEnabled="{Binding CanStartSharing}" />
+                                        <Button Content="停止分享" Command="{Binding StopSharingCommand}"
+                                                Style="{StaticResource DangerButton}"
+                                                IsEnabled="{Binding CanStopSharing}" />
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,14,0,0"
+                                               Text="需要先启动右侧的音频引擎。分享音频不会被“停止所有音效”停掉；打开“在电脑端监听音效”时，分享音频也会送到本地监听。" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <controls:AudioControlBar Grid.Column="1" Margin="12,0,0,0" />
+                </Grid>
+            </TabItem>
+
+            <!-- ================= 音效控制台 ================= -->
+            <TabItem Header="音效控制台">
+                <Grid Margin="24,20">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="340" />
+                    </Grid.ColumnDefinitions>
+
+                    <ScrollViewer Margin="0,0,12,0">
+                        <StackPanel>
+                            <Border Style="{StaticResource Notice}"
+                                    Visibility="{Binding ShowEngineNotice, Converter={StaticResource BoolToVisibility}}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,16,0">
+                                        <TextBlock Text="音频引擎没有运行" FontWeight="SemiBold" />
+                                        <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                                                   Text="游戏里现在听不到你的声音。帮助页里有装虚拟声卡和启动引擎的步骤。" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="打开帮助" Command="{Binding ShowHelpCommand}"
+                                            VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,14">
+                                        <TextBlock Text="按键" Style="{StaticResource SectionTitle}" Margin="0" />
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <Button Content="上一页" Command="{Binding PreviousPageCommand}"
+                                                    Style="{StaticResource RowButton}" />
+                                            <TextBlock Text="{Binding PageDisplay}" MinWidth="48" Margin="0,0,8,0"
+                                                       TextAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
+                                            <Button Content="下一页" Command="{Binding NextPageCommand}" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <ItemsControl ItemsSource="{Binding CurrentKeys}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Columns="5" Rows="3" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource PadKey}"
+                                                        Command="{Binding DataContext.TestKeyCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}"
+                                                        PreviewMouseLeftButtonDown="OnKeyPreviewMouseLeftButtonDown"
+                                                        PreviewMouseLeftButtonUp="OnKeyPreviewMouseLeftButtonUp"
+                                                        LostMouseCapture="OnKeyLostMouseCapture"
+                                                        PreviewTouchDown="OnKeyPreviewTouchDown"
+                                                        PreviewTouchUp="OnKeyPreviewTouchUp"
+                                                        LostTouchCapture="OnKeyLostTouchCapture">
+                                                    <Button.Background>
+                                                        <MultiBinding Converter="{StaticResource KeyBrush}">
+                                                            <Binding Path="Color" />
+                                                            <Binding Path="IsInactive" />
+                                                        </MultiBinding>
+                                                    </Button.Background>
+                                                    <Button.Foreground>
+                                                        <MultiBinding Converter="{StaticResource KeyBrush}" ConverterParameter="text">
+                                                            <Binding Path="TextColor" />
+                                                            <Binding Path="IsInactive" />
+                                                        </MultiBinding>
+                                                    </Button.Foreground>
+                                                    <StackPanel>
+                                                        <Image Source="{Binding ImagePath, Converter={StaticResource ImagePath}}"
+                                                               Width="26" Height="26" Stretch="Uniform" Margin="0,0,0,4"
+                                                               Visibility="{Binding ImagePath, Converter={StaticResource FileVisibility}}" />
+                                                        <TextBlock Text="{Binding Label}" TextAlignment="Center" TextWrapping="Wrap"
+                                                                   FontSize="15" FontWeight="SemiBold" MaxHeight="40"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="正在播放" FontSize="12" TextAlignment="Center"
+                                                                   Margin="0,4,0,0" Opacity="0.85"
+                                                                   Visibility="{Binding IsPlaying, Converter={StaticResource BoolToVisibility}}" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Style="{StaticResource Hint}" Margin="4,14,4,0"
+                                               Text="直接点按键就能播放，规则和开发板触摸一样。" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,20,0">
+                                        <TextBlock Text="正在播放" Style="{StaticResource FieldLabel}" />
+                                        <TextBlock Text="{Binding ActiveSoundCount}" FontSize="26" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="0,0,20,0">
+                                        <TextBlock Text="输出峰值" Style="{StaticResource FieldLabel}" />
+                                        <ProgressBar Style="{StaticResource Meter}" Value="{Binding OutputLevel}" Margin="0,10,0,0" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="麦克风峰值" Style="{StaticResource FieldLabel}" />
+                                        <ProgressBar Style="{StaticResource Meter}" Value="{Binding MicrophoneLevel}" Margin="0,10,0,0" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <controls:AudioControlBar Grid.Column="1" Margin="12,0,0,0" />
+                </Grid>
+            </TabItem>
+
+            <!-- ================= 按键与方案 ================= -->
+            <TabItem Header="按键与方案">
+                <Grid Margin="24,20">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="400" />
+                    </Grid.ColumnDefinitions>
+
+                    <ScrollViewer Margin="0,0,12,0">
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="方案" Style="{StaticResource SectionTitle}" />
+                                <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding ActiveProfile}"
+                                          Margin="0,0,0,8">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <TextBox Text="{Binding ActiveProfile.Name, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="方案名称" Margin="0,0,0,8" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="新建" Command="{Binding AddProfileCommand}" Style="{StaticResource RowButton}" />
+                                    <Button Content="删除" Command="{Binding DeleteProfileCommand}" Style="{StaticResource RowButton}" />
+                                    <Button Content="导入" Command="{Binding ImportProfileCommand}" Style="{StaticResource RowButton}" />
+                                    <Button Content="导出" Command="{Binding ExportProfileCommand}" />
+                                </StackPanel>
+
+                                <Separator />
+
+                                <TextBlock Text="页面" Style="{StaticResource SectionTitle}" />
+                                <TextBox Text="{Binding ActivePage.Name, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="上一页" Command="{Binding PreviousPageCommand}" Style="{StaticResource RowButton}" />
+                                    <TextBlock Text="{Binding PageDisplay}" MinWidth="48" Margin="0,0,8,0"
+                                               TextAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
+                                    <Button Content="下一页" Command="{Binding NextPageCommand}" Style="{StaticResource RowButton}" />
+                                    <Button Content="添加页" Command="{Binding AddPageCommand}" Style="{StaticResource RowButton}" />
+                                    <Button Content="删除页" Command="{Binding DeletePageCommand}" />
+                                </StackPanel>
+
+                                <Separator />
+
+                                <TextBlock Text="选择要编辑的按键" Style="{StaticResource SectionTitle}" />
+                                <ItemsControl ItemsSource="{Binding CurrentKeys}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="5" Rows="3" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource PickerKey}"
+                                                    Command="{Binding DataContext.SelectKeyCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}">
+                                                <Button.Background>
+                                                    <MultiBinding Converter="{StaticResource KeyBrush}">
+                                                        <Binding Path="Color" />
+                                                        <Binding Path="IsInactive" />
+                                                    </MultiBinding>
+                                                </Button.Background>
+                                                <Button.Foreground>
+                                                    <MultiBinding Converter="{StaticResource KeyBrush}" ConverterParameter="text">
+                                                        <Binding Path="TextColor" />
+                                                        <Binding Path="IsInactive" />
+                                                    </MultiBinding>
+                                                </Button.Foreground>
+                                                <TextBlock Text="{Binding Label}" TextWrapping="Wrap" TextAlignment="Center"
+                                                           FontSize="13" MaxHeight="36" TextTrimming="CharacterEllipsis" />
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </ScrollViewer>
+
+                    <ScrollViewer Grid.Column="1" Margin="12,0,0,0">
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="按键设置" Style="{StaticResource SectionTitle}" />
+
+                                <!-- 预览：这里改什么，上面这个按键就显示什么。 -->
+                                <Border Height="72" Margin="0,0,0,18" Padding="12"
+                                         BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                                    <Border.Background>
+                                        <MultiBinding Converter="{StaticResource KeyBrush}">
+                                            <Binding Path="SelectedKey.Color" />
+                                            <Binding Path="SelectedKey.IsInactive" />
+                                        </MultiBinding>
+                                    </Border.Background>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Image Source="{Binding SelectedKey.ImagePath, Converter={StaticResource ImagePath}}"
+                                               Width="36" Height="36" Stretch="Uniform" Margin="0,0,10,0"
+                                               Visibility="{Binding SelectedKey.ImagePath, Converter={StaticResource FileVisibility}}" />
+                                        <TextBlock Text="{Binding SelectedKey.Label}" FontSize="17" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" MaxWidth="260">
+                                            <TextBlock.Foreground>
+                                                <MultiBinding Converter="{StaticResource KeyBrush}" ConverterParameter="text">
+                                                    <Binding Path="SelectedKey.TextColor" />
+                                                    <Binding Path="SelectedKey.IsInactive" />
+                                                </MultiBinding>
+                                            </TextBlock.Foreground>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+
+                                <StackPanel Margin="0,0,0,14">
+                                    <TextBlock Text="显示名称" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding SelectedKey.Label, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+
+                                <StackPanel Margin="0,0,0,14">
+                                    <TextBlock Text="音频文件" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding SelectedKey.AudioPath, Converter={StaticResource FileName}, Mode=OneWay}"
+                                             ToolTip="{Binding SelectedKey.AudioPath}" IsReadOnly="True" Margin="0,0,0,8" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="导入音频" Command="{Binding ImportAudioCommand}"
+                                                Style="{StaticResource PrimaryRowButton}" />
+                                        <Button Content="清除音频" Command="{Binding ClearAudioCommand}" />
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <StackPanel Margin="0,0,0,14">
+                                    <TextBlock Text="按钮图片（开发板上显示为 48×48 图标）" Style="{StaticResource FieldLabel}" />
+                                    <TextBox Text="{Binding SelectedKey.ImagePath, Converter={StaticResource FileName}, Mode=OneWay}"
+                                             ToolTip="{Binding SelectedKey.ImagePath}" IsReadOnly="True" Margin="0,0,0,8" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="导入图片" Command="{Binding ImportImageCommand}"
+                                                Style="{StaticResource RowButton}" />
+                                        <Button Content="清除图片" Command="{Binding ClearImageCommand}" />
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <Grid Margin="0,0,0,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="16" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="按钮颜色" Style="{StaticResource FieldLabel}" />
+                                        <TextBox Text="{Binding SelectedKey.Color, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="文字颜色" Style="{StaticResource FieldLabel}" />
+                                        <TextBox Text="{Binding SelectedKey.TextColor, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Margin="0,0,0,14">
+                                    <TextBlock Text="触发方式" Style="{StaticResource FieldLabel}" />
+                                    <ComboBox ItemsSource="{Binding TriggerModes}" SelectedItem="{Binding SelectedKey.TriggerMode}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Converter={StaticResource EnumDescription}}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </StackPanel>
+
+                                <StackPanel Margin="0,0,0,14">
+                                    <TextBlock Text="播放中再次触发" Style="{StaticResource FieldLabel}" />
+                                    <ComboBox ItemsSource="{Binding RetriggerModes}" SelectedItem="{Binding SelectedKey.RetriggerMode}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Converter={StaticResource EnumDescription}}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </StackPanel>
+
+                                <StackPanel Margin="0,0,0,14">
+                                    <Grid>
+                                        <TextBlock Text="按键音量" Style="{StaticResource FieldLabel}" />
+                                        <TextBlock Text="{Binding SelectedKey.Volume, StringFormat=P0}" HorizontalAlignment="Right"
+                                                   Foreground="{DynamicResource MutedBrush}" FontSize="13" />
+                                    </Grid>
+                                    <Slider Value="{Binding SelectedKey.Volume}" />
+                                </StackPanel>
+
+                                <StackPanel Margin="0,0,0,14">
+                                    <TextBlock Text="长按触发时间（毫秒，0 表示按下立即触发）" Style="{StaticResource FieldLabel}"
+                                               TextWrapping="Wrap" />
+                                    <TextBox Text="{Binding SelectedKey.LongPressMs, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+
+                                <CheckBox Content="需要在 2 秒内再次按下确认" IsChecked="{Binding SelectedKey.RequireConfirmation}" />
+                                <CheckBox Content="允许与其他按键的音效叠加" IsChecked="{Binding SelectedKey.AllowOverlapWithOthers}" />
+                                <CheckBox Content="禁用此按键" IsChecked="{Binding SelectedKey.Disabled}" />
+
+                                <Separator />
+
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="测试触发" Command="{Binding TestKeyCommand}"
+                                            Style="{StaticResource PrimaryRowButton}"
+                                            PreviewMouseLeftButtonDown="OnKeyPreviewMouseLeftButtonDown"
+                                            PreviewMouseLeftButtonUp="OnKeyPreviewMouseLeftButtonUp"
+                                            LostMouseCapture="OnKeyLostMouseCapture"
+                                            PreviewTouchDown="OnKeyPreviewTouchDown"
+                                            PreviewTouchUp="OnKeyPreviewTouchUp"
+                                            LostTouchCapture="OnKeyLostTouchCapture" />
+                                    <Button Content="停止此按键" Command="{Binding StopSelectedKeyCommand}"
+                                            Style="{StaticResource RowButton}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
+            <!-- ================= 设备 ================= -->
+            <TabItem Header="设备">
+                <ScrollViewer>
+                    <Grid Margin="24,20">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="游戏用虚拟麦克风" Style="{StaticResource SectionTitle}" />
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10"
+                                               Text="程序把混好的声音播放到这个设备，通常选 CABLE Input。" />
+                                    <ComboBox ItemsSource="{Binding VirtualDevices}"
+                                              SelectedValuePath="Id" SelectedValue="{Binding VirtualDeviceId}"
+                                              Margin="0,0,0,10">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <Button Content="应用设备并重启音频" Command="{Binding ApplyAudioDevicesCommand}"
+                                            Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" />
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,14,0,0"
+                                               Text="游戏里要选的是 CABLE Output（录音设备），不是 CABLE Input。" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                                        <Button Content="打开 Windows 声音设置" Command="{Binding OpenSoundSettingsCommand}"
+                                                Style="{StaticResource RowButton}" />
+                                        <Button Content="虚拟声卡下载页" Command="{Binding OpenVirtualCableDownloadCommand}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="真实麦克风" Style="{StaticResource SectionTitle}" />
+                                    <ComboBox ItemsSource="{Binding MicrophoneDevices}"
+                                              SelectedValuePath="Id" SelectedValue="{Binding MicrophoneDeviceId}"
+                                              Margin="0,0,0,10">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <TextBlock Style="{StaticResource Hint}"
+                                               Text="留作“系统默认设备”就会自动使用 Windows 默认麦克风。不要选 CABLE Output，否则会自己听到自己。" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2">
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="本地监听输出" Style="{StaticResource SectionTitle}" />
+                                    <ComboBox ItemsSource="{Binding MonitorDevices}"
+                                              SelectedValuePath="Id" SelectedValue="{Binding MonitorDeviceId}"
+                                              Margin="0,0,0,10">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,14"
+                                               Text="选耳机可以避免扬声器的声音又被真实麦克风采进去。" />
+                                    <Button Content="刷新所有音频设备" Command="{Binding RefreshDevicesCommand}"
+                                            HorizontalAlignment="Left" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="开发板（可选）" Style="{StaticResource SectionTitle}" />
+                                    <CheckBox Content="连接开发板" IsChecked="{Binding BoardEnabled}" />
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
+                                               Visibility="{Binding BoardDisabled, Converter={StaticResource BoolToVisibility}}"
+                                               Text="不接开发板也能用：音效控制台里的按键可以直接点，规则和触摸一样。" />
+                                    <StackPanel Margin="0,12,0,0"
+                                                Visibility="{Binding BoardEnabled, Converter={StaticResource BoolToVisibility}}">
+                                        <ComboBox ItemsSource="{Binding SerialPorts}" SelectedItem="{Binding SerialPortName}"
+                                                  Margin="0,0,0,10" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="刷新串口" Command="{Binding RefreshSerialPortsCommand}"
+                                                    Style="{StaticResource RowButton}" />
+                                            <Button Content="立即重连" Command="{Binding ReconnectSerialCommand}" />
+                                        </StackPanel>
+                                        <TextBlock Style="{StaticResource Hint}" Margin="0,12,0,0"
+                                                   Text="接开发板标 UART 的 Type-C 口，速率 921600。Power 口没有数据功能。" />
+                                        <TextBlock Text="{Binding ConnectionStatus}" Foreground="{DynamicResource MutedBrush}"
+                                                   FontSize="13" Margin="0,8,0,0" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= 帮助 ================= -->
+            <TabItem Header="帮助">
+                <ScrollViewer>
+                    <StackPanel Margin="24,24" MaxWidth="900" HorizontalAlignment="Left">
+                        <TextBlock Text="让游戏听到你的声音" Style="{StaticResource PageTitle}" />
+                        <TextBlock Style="{StaticResource PageSubtitle}" Text="HOW THE SOUND TRAVELS" />
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0"
+                                   Text="程序把真实麦克风和音效混在一起，送到一个虚拟麦克风，游戏选对录音设备就能听到。前三步程序能检测，第四步在游戏里，只能你自己确认。" />
+
+                        <Border Style="{StaticResource Card}" Margin="0,20,0,0">
+                            <StackPanel>
+                                <TextBlock Text="声音怎么走" Style="{StaticResource SectionTitle}" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="30" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="40" />
+                                            <RowDefinition Height="8" />
+                                            <RowDefinition Height="40" />
+                                        </Grid.RowDefinitions>
+                                        <Border Style="{StaticResource FlowNode}">
+                                            <TextBlock Text="真实麦克风" HorizontalAlignment="Center" />
+                                        </Border>
+                                        <Border Grid.Row="2" Style="{StaticResource FlowNode}">
+                                            <TextBlock Text="按键音效" HorizontalAlignment="Center" />
+                                        </Border>
+                                    </Grid>
+                                    <!-- 汇合线：从两个来源的中间接到混音。 -->
+                                    <Grid Grid.Column="1" Margin="0,20,0,20">
+                                        <Border Width="14" HorizontalAlignment="Left"
+                                                BorderBrush="{DynamicResource FieldBrush}" BorderThickness="0,1,1,1" />
+                                        <Border Height="1" Width="16" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                Background="{DynamicResource FieldBrush}" />
+                                    </Grid>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Border Style="{StaticResource FlowNode}" Padding="14,9">
+                                            <TextBlock Text="本程序混音" HorizontalAlignment="Center" />
+                                        </Border>
+                                        <Path Data="M 0 5 H 12 M 8 1 L 12 5 L 8 9" Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.5"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                              Width="12" Height="10" Margin="6,0" />
+                                        <Border Style="{StaticResource FlowNode}" Padding="14,9">
+                                            <TextBlock Text="CABLE Input（程序选这个）" HorizontalAlignment="Center" />
+                                        </Border>
+                                        <Path Data="M 0 5 H 12 M 8 1 L 12 5 L 8 9" Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.5"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                              Width="12" Height="10" Margin="6,0" />
+                                        <Border Style="{StaticResource FlowNode}" Padding="14,9">
+                                            <TextBlock Text="CABLE Output（游戏选这个）" HorizontalAlignment="Center" />
+                                        </Border>
+                                        <Path Data="M 0 5 H 12 M 8 1 L 12 5 L 8 9" Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.5"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                              Width="12" Height="10" Margin="6,0" />
+                                        <Border Style="{StaticResource FlowNode}" Padding="14,9">
+                                            <TextBlock Text="游戏" HorizontalAlignment="Center" />
+                                        </Border>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                            <StackPanel>
+                                <TextBlock Text="配置步骤" Style="{StaticResource SectionTitle}" />
+                                <ItemsControl ItemsSource="{Binding HelpSteps}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,10,0,14">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="32" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <Grid Width="20" Height="20" VerticalAlignment="Top" Margin="0,1,0,0">
+                                                    <Border CornerRadius="10" Background="{DynamicResource InkBrush}"
+                                                            Visibility="{Binding IsDone, Converter={StaticResource BoolToVisibility}}" />
+                                                    <Path Data="M 5.5 10.5 L 9 14 L 15 6.5" Stroke="{DynamicResource OnInkBrush}" StrokeThickness="2"
+                                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                          Visibility="{Binding IsDone, Converter={StaticResource BoolToVisibility}}" />
+                                                    <Border CornerRadius="10" BorderBrush="{DynamicResource StrongBrush}" BorderThickness="1.5"
+                                                            Visibility="{Binding IsPending, Converter={StaticResource BoolToVisibility}}" />
+                                                    <TextBlock Text="?" HorizontalAlignment="Center" Foreground="{DynamicResource FaintBrush}"
+                                                               FontSize="13" FontWeight="SemiBold"
+                                                               Visibility="{Binding IsUnknown, Converter={StaticResource BoolToVisibility}}" />
+                                                </Grid>
+                                                <StackPanel Grid.Column="1" Margin="0,0,20,0">
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" Margin="0,4,0,0" />
+                                                    <TextBlock Text="{Binding StateText}" Foreground="{DynamicResource MutedBrush}"
+                                                               FontSize="13" Margin="0,6,0,0" />
+                                                </StackPanel>
+                                                <Button Grid.Column="2" Content="{Binding ActionText}" Command="{Binding Action}"
+                                                        VerticalAlignment="Center" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                            <StackPanel>
+                                <TextBlock Text="常见问题" Style="{StaticResource SectionTitle}" />
+                                <StackPanel Margin="0,0,0,16">
+                                    <TextBlock Text="程序里找不到 CABLE Input" FontWeight="SemiBold" />
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                                               Text="先装虚拟声卡，再点“刷新所有音频设备”。还是没有的话，到 Windows 声音设置里看播放设备列表。" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,0,16">
+                                    <TextBlock Text="本地能听到，游戏听不到" FontWeight="SemiBold" />
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                                               Text="程序里要选 CABLE Input，游戏里要选 CABLE Output。确认音频引擎在运行、音效音量不为零。" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,0,16">
+                                    <TextBlock Text="游戏里只有音效，没有真实人声" FontWeight="SemiBold" />
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                                               Text="确认没有勾“麦克风静音”，真实麦克风选对了，并且程序一直开着。" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="出现回声或两个声音" FontWeight="SemiBold" />
+                                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
+                                               Text="关掉不需要的本地监听，戴耳机；不要让游戏同时读真实麦克风和 CABLE Output。" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= 程序设置 ================= -->
+            <TabItem Header="程序设置">
+                <ScrollViewer>
+                    <StackPanel Margin="24,20" MaxWidth="720" HorizontalAlignment="Left">
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="外观" Style="{StaticResource SectionTitle}" />
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10"
+                                           Text="默认跟随 Windows 的浅色或深色设置，也可以在这里固定一种。" />
+                                <ComboBox ItemsSource="{Binding ThemeOptions}" SelectedItem="{Binding SelectedTheme}"
+                                          Width="200" HorizontalAlignment="Left">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Text}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                            <StackPanel>
+                                <TextBlock Text="运行方式" Style="{StaticResource SectionTitle}" />
+                                <CheckBox Content="登录 Windows 后自动启动（可后台运行）" IsChecked="{Binding StartWithWindows}" />
+                                <CheckBox Content="关闭窗口时最小化到托盘" IsChecked="{Binding CloseToTray}" />
+                                <CheckBox Content="锁定所有按键" IsChecked="{Binding Locked}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                            <StackPanel>
+                                <TextBlock Text="播放限制" Style="{StaticResource SectionTitle}" />
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10"
+                                           Text="同时播放的音效上限。超过上限时，会停掉最早触发的那个。" />
+                                <ComboBox SelectedItem="{Binding MaxPolyphony}" Width="120" HorizontalAlignment="Left">
+                                    <ComboBox.Items>
+                                        <sys:Int32>1</sys:Int32>
+                                        <sys:Int32>2</sys:Int32>
+                                        <sys:Int32>3</sys:Int32>
+                                        <sys:Int32>4</sys:Int32>
+                                        <sys:Int32>6</sys:Int32>
+                                        <sys:Int32>8</sys:Int32>
+                                        <sys:Int32>12</sys:Int32>
+                                        <sys:Int32>16</sys:Int32>
+                                    </ComboBox.Items>
+                                </ComboBox>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                            <StackPanel>
+                                <TextBlock Text="配置与媒体" Style="{StaticResource SectionTitle}" />
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,14"
+                                           Text="配置保存在当前 Windows 用户目录。导入的音频和图片会复制到程序的媒体目录，方案包里带着它们。" />
+                                <Button Content="打开配置目录" Command="{Binding OpenDataDirectoryCommand}" HorizontalAlignment="Left" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= 运行日志 ================= -->
+            <TabItem Header="运行日志">
+                <Grid Margin="24,20">
+                    <Border Style="{StaticResource Card}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="运行日志（最多保留 500 条）" Style="{StaticResource SectionTitle}" />
+                            <ListBox Grid.Row="1" ItemsSource="{Binding Log.Entries}" DisplayMemberPath="Display"
+                                     Style="{StaticResource LogList}" />
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- ================= 关于 ================= -->
+            <TabItem Header="关于">
+                <Grid ClipToBounds="True">
+                    <Image Source="pack://application:,,,/KorvoSoundPad;component/Assets/Images/cr11-gallery-03.jpg"
+                           Stretch="UniformToFill" Margin="-48"
+                           RenderOptions.BitmapScalingMode="HighQuality">
+                        <Image.Effect>
+                            <BlurEffect Radius="22" KernelType="Gaussian" RenderingBias="Quality" />
+                        </Image.Effect>
+                    </Image>
+                    <Border Background="{DynamicResource AboutScrimBrush}" IsHitTestVisible="False" />
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="48,36,48,48" MaxWidth="1000" HorizontalAlignment="Center">
+                            <TextBlock Text="关于 Korvo SoundPad" Style="{StaticResource PageTitle}" />
+                            <TextBlock Text="About" Style="{StaticResource PageSubtitle}" />
+                            <TextBlock Text="{Binding AppVersion}" Style="{StaticResource Hint}" Margin="0,4,0,0" />
+
+                            <Grid Margin="0,26,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="20" />
+                                    <ColumnDefinition Width="1.4*" />
+                                </Grid.ColumnDefinitions>
+
+                                <Border Style="{StaticResource AboutCard}">
+                                    <StackPanel>
+                                        <TextBlock Text="制作" Style="{StaticResource SectionTitle}" />
+                                        <TextBlock Text="制作人" Style="{StaticResource FieldLabel}" />
+                                        <TextBlock Text="bTian" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,22" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <StackPanel Width="64" Margin="0,0,18,0">
+                                                <Image Source="pack://application:,,,/KorvoSoundPad;component/Assets/Images/kimi.png"
+                                                       Width="52" Height="52" Stretch="Uniform" HorizontalAlignment="Center"
+                                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                                                <TextBlock Text="Kimi" TextAlignment="Center" Margin="0,8,0,0" />
+                                            </StackPanel>
+                                            <StackPanel Width="64" Margin="0,0,18,0">
+                                                <Image Source="pack://application:,,,/KorvoSoundPad;component/Assets/Images/claude.png"
+                                                       Width="52" Height="52" Stretch="Uniform" HorizontalAlignment="Center"
+                                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                                                <TextBlock Text="Claude" TextAlignment="Center" Margin="0,8,0,0" />
+                                            </StackPanel>
+                                            <StackPanel Width="64">
+                                                <Image Source="pack://application:,,,/KorvoSoundPad;component/Assets/Images/deepseek.png"
+                                                       Width="52" Height="52" Stretch="Uniform" HorizontalAlignment="Center"
+                                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                                                <TextBlock Text="DeepSeek" TextAlignment="Center" Margin="0,8,0,0" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Grid.Column="2" Style="{StaticResource AboutCard}">
+                                    <StackPanel>
+                                        <TextBlock Text="来源" Style="{StaticResource SectionTitle}" />
+                                        <TextBlock Text="项目立项于2026-11-24，起初只是为了向语音频道中播放抽象音效"
+                                                   TextWrapping="Wrap" />
+                                        <TextBlock Text="已在 GitHub 开源：mcbtjnb/KorvoSoundPad"
+                                                   TextWrapping="Wrap" Margin="0,14,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

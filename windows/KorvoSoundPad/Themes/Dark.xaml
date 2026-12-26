@@ -1,0 +1,32 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- 深色：近黑底、略亮一级的卡片、暖白字。
+       主操作按钮反过来用白底黑字，和浅色版的黑底白字是同一个意思。 -->
+  <SolidColorBrush x:Key="GroundBrush" Color="#141312" />
+  <SolidColorBrush x:Key="PanelBrush" Color="#1B1A19" />
+  <SolidColorBrush x:Key="WellBrush" Color="#211F1E" />
+  <SolidColorBrush x:Key="ControlBrush" Color="#211F1E" />
+  <SolidColorBrush x:Key="ControlHoverBrush" Color="#2B2927" />
+  <SolidColorBrush x:Key="LineBrush" Color="#3A3835" />
+  <SolidColorBrush x:Key="FieldBrush" Color="#4A4743" />
+  <SolidColorBrush x:Key="FrameBrush" Color="#3A3835" />
+  <SolidColorBrush x:Key="StrongBrush" Color="#55524E" />
+  <SolidColorBrush x:Key="InkBrush" Color="#F0EFEC" />
+  <SolidColorBrush x:Key="MutedBrush" Color="#A9A7A3" />
+  <SolidColorBrush x:Key="FaintBrush" Color="#8B8B8B" />
+  <SolidColorBrush x:Key="OnInkBrush" Color="#141312" />
+  <SolidColorBrush x:Key="HoverBrush" Color="#14FFFFFF" />
+  <SolidColorBrush x:Key="PressedBrush" Color="#26FFFFFF" />
+  <SolidColorBrush x:Key="AccentBrush" Color="#D2262E" />
+  <SolidColorBrush x:Key="AccentInkBrush" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="DangerTextBrush" Color="#EB575C" />
+  <SolidColorBrush x:Key="DangerSoftBrush" Color="#341315" />
+  <SolidColorBrush x:Key="KeyInactiveBrush" Color="#211F1E" />
+  <SolidColorBrush x:Key="KeyInactiveInkBrush" Color="#8B8B8B" />
+  <!-- 盖在山景图上的一层：浅色不盖，深色压暗一点，免得纸白在夜里刺眼。 -->
+  <SolidColorBrush x:Key="BannerShadeBrush" Color="#66141312" />
+  <!-- 关于页：深色模式给背景图蒙一层暗色，卡片也用半透明深色。 -->
+  <SolidColorBrush x:Key="AboutScrimBrush" Color="#B8141312" />
+  <SolidColorBrush x:Key="AboutPanelBrush" Color="#D91B1A19" />
+</ResourceDictionary>
