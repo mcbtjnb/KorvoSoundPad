@@ -10,6 +10,10 @@
  *KIMI K3.1Pro*  
  *Deepseek V4.1 Flash*  
  *Claude Opus 5.5*  
+ 一些软件内截图：  
+ <img width="1226" height="853" alt="屏幕截图 2026-12-26 173944" src="https://github.com/user-attachments/assets/e7c73e35-13bd-4022-b2c7-41384e9038f1" />
+<img width="1226" height="853" alt="屏幕截图 2026-12-26 173936" src="https://github.com/user-attachments/assets/e6ddcdcf-30ca-430d-a72d-41b6be51fe89" />  
+
  好了我就先讲这些，毕竟我不是讲解师。我也会抽空维护这个软件，比如内存占用更少、可以在里面简单的编辑音频之类的。如果你有什么好的想法当然可以联系我。  
  就这样，拜拜。
  
